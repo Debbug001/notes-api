@@ -1,12 +1,14 @@
-const express = require('express')
-const { PrismaClient } = require('@prisma/client')
-const { configDotenv } = require('dotenv')
+const express = require('express');
+const { PrismaClient } = require('@prisma/client');
+const { configDotenv } = require('dotenv');
 const { PrismaPg } = require('@prisma/adapter-pg');
+const { Pool } = require('pg');
 
 configDotenv();
 
 const app = express();
-const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
+const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+const adapter = new PrismaPg(pool);
 const prisma = new PrismaClient({ adapter });
 const PORT = process.env.PORT || 3000;
 
@@ -24,12 +26,12 @@ app.post('/notes', async (req, res) => {
             return res.status(400).json({ error: 'Title and body required' });
         }
 
-        if (typeof title !== 'string' || title.trim === '') {
-            return res.status(400).json({ error: 'Title cannot be empty' })
+        if (typeof title !== 'string' || title.trim() === '') {
+            return res.status(400).json({ error: 'Title cannot be empty' });
         }
 
-        if (typeof body !== 'string' || body.trim === '') {
-            return res.status(400).json({ error: 'Body cannot be empty' })
+        if (typeof body !== 'string' || body.trim() === '') {
+            return res.status(400).json({ error: 'Body cannot be empty' });
         }
 
         const note = await prisma.note.create({
@@ -46,10 +48,6 @@ app.post('/notes', async (req, res) => {
     }
 });
 
-app.listen(PORT, () => {
-    console.log('Server Running on http://localhost:${PORT}');
-});
-
 app.get('/notes', async (req, res) => {
     try {
         const notes = await prisma.note.findMany();
@@ -59,7 +57,7 @@ app.get('/notes', async (req, res) => {
         console.error(error);
         res.status(500).json({ error: 'Failed to fetch the notebook' });
     }
-})
+});
 
 app.get('/notes/:id', async (req, res) => {
     try {
@@ -87,24 +85,24 @@ app.get('/notes/:id', async (req, res) => {
 app.put('/notes/:id', async (req, res) => {
     try {
         const id = parseInt(req.params.id);
-        if (NaN) {
+        if (isNaN(id)) {
             return res.status(400).json({ error: 'Invalid note ID' });
         }
 
         const { title, body } = req.body;
 
         if (title === undefined && body === undefined) {
-            return res.status(400).json({ error: 'Atleast one field must provided' });
+            return res.status(400).json({ error: 'At least one field must be provided' });
         }
 
         if (title !== undefined) {
-            if (typeof title !== 'string' || title.trim === '') {
+            if (typeof title !== 'string' || title.trim() === '') {
                 return res.status(400).json({ error: 'Title cannot be empty' });
             }
         }
 
         if (body !== undefined) {
-            if (typeof body !== 'string' || body.trim === '') {
+            if (typeof body !== 'string' || body.trim() === '') {
                 return res.status(400).json({ error: 'Body cannot be empty' });
             }
         }
@@ -121,31 +119,35 @@ app.put('/notes/:id', async (req, res) => {
         res.json(note);
     }
     catch (error) {
-        if(error.code === 'P2025'){
-            return res.status(404).json({error : 'Note not found'});
+        if (error.code === 'P2025') {
+            return res.status(404).json({ error: 'Note not found' });
         }
         console.error(error);
-        return res.status(500).json({error:'Failed to update the note'});
+        return res.status(500).json({ error: 'Failed to update the note' });
     }
 });
 
-app.delete('/notes/:id', async (req,res) => {
-    try{
+app.delete('/notes/:id', async (req, res) => {
+    try {
         const id = parseInt(req.params.id);
 
-        if(isNaN(id)){
-            return res.status(400).json({error: 'Invalid note ID'});
+        if (isNaN(id)) {
+            return res.status(400).json({ error: 'Invalid note ID' });
         }
         await prisma.note.delete({
-            where: {id : id},
+            where: { id: id },
         });
-        res.json({message: 'Note deleted successfully', id:id});
+        res.json({ message: 'Note deleted successfully', id: id });
     }
-    catch(error){
-        if(error.code === 'P2025'){
-            return res.status(404).json({error:'Note not found'});
+    catch (error) {
+        if (error.code === 'P2025') {
+            return res.status(404).json({ error: 'Note not found' });
         }
         console.error(error);
-        res.status(500).json({error: 'Failed to delete the note'});
+        res.status(500).json({ error: 'Failed to delete the note' });
     }
+});
+
+app.listen(PORT, () => {
+    console.log(`Server Running on http://localhost:${PORT}`);
 });
